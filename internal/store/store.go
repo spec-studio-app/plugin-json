@@ -53,6 +53,7 @@ type Store struct {
 	locks       map[string]*sync.Mutex
 	streamLocks map[string]*sync.Mutex
 	waiters     *hub
+	cache       *streamCache
 	// getenv and home are for the tests of the default data folder.
 	getenv func(string) string
 	home   func() (string, error)
@@ -60,7 +61,7 @@ type Store struct {
 
 // New makes a store. The SDK calls Open at the first handshake.
 func New() *Store {
-	return &Store{locks: map[string]*sync.Mutex{}, streamLocks: map[string]*sync.Mutex{}, waiters: newHub(), getenv: os.Getenv, home: os.UserHomeDir}
+	return &Store{locks: map[string]*sync.Mutex{}, streamLocks: map[string]*sync.Mutex{}, waiters: newHub(), cache: newStreamCache(), getenv: os.Getenv, home: os.UserHomeDir}
 }
 
 // Durable is true: the data stays after the plugin stops.

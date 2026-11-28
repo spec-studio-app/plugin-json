@@ -180,7 +180,7 @@ func readMarker(path string) (*marker, error) {
 // part of a line that a crash left goes too.
 func (s *Store) loadStream(stream string) (*streamFile, error) {
 	path := s.streamPath(stream)
-	f, err := readStreamFile(path)
+	f, err := s.readStream(stream)
 	if err != nil {
 		return nil, unavailable("The plugin cannot read the stream %s. Correct or remove its file in the data folder.", stream)
 	}
@@ -212,6 +212,7 @@ func (s *Store) loadStream(stream string) (*streamFile, error) {
 	if size == f.size {
 		return f, nil
 	}
+	s.cache.drop(stream)
 	if err := truncate(path, size); err != nil {
 		return nil, unavailable("The plugin cannot cut back the stream %s after a crash. Check the access of the data folder.", stream)
 	}
@@ -267,11 +268,13 @@ func (s *Store) appendEvents(stream string, f *streamFile, events []protocol.New
 	if err != nil {
 		return nil, appendError(stream)
 	}
+	s.cache.drop(stream)
 	_, werr := fh.Write(buf.Bytes())
 	serr := fh.Sync()
 	cerr := fh.Close()
 	if werr != nil || serr != nil || cerr != nil {
 		// Remove a part of the write, so the stream stays as it was.
+		s.cache.drop(stream)
 		_ = truncate(path, f.size)
 		return nil, appendError(stream)
 	}
@@ -408,6 +411,7 @@ func (s *Store) DeleteStream(ctx context.Context, p protocol.EventsDeleteParams)
 		return protocol.EventsDeleteResult{Deleted: false}, nil
 	}
 	header, _ := json.Marshal(streamHeader{Base: f.total()})
+	s.cache.drop(p.Stream)
 	if err := files.WriteAtomic(s.streamPath(p.Stream), append(header, '\n')); err != nil {
 		return protocol.EventsDeleteResult{}, unavailable("The plugin cannot delete the stream %s. Check the access of the data folder.", p.Stream)
 	}
