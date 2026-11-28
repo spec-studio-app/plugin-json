@@ -86,6 +86,7 @@ func (s *Store) Commit(ctx context.Context, p protocol.StateCommitParams) (proto
 	d, err := files.WriteDoc(s.stateRoot(), p.Collection, p.Key, p.Value, p.Attributes, &files.StreamRecord{Stream: p.Stream, Length: length})
 	if err != nil {
 		// Take the events back at once. Else the next read cuts them back.
+		s.cache.drop(p.Stream)
 		_ = truncate(s.streamPath(p.Stream), f.size)
 		return protocol.StateCommitResult{}, unavailable("The plugin cannot write the document %s / %s. Check the free space and the access of the data folder.", p.Collection, p.Key)
 	}
